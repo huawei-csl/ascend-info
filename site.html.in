@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ascend Info · Device explorer</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #172335;
+  --muted: #526377;
+  --line: #dbe3eb;
+  --paper: #fff;
+  --bg: #f1f5f8;
+  --accent: #066b5b;
+  --tint: #e3f4ef;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+button, input, select { font: inherit; }
+button, input[type="checkbox"], select { cursor: pointer; }
+button, select, input[type="search"] {
+  background: var(--paper); color: var(--ink); border: 1px solid #bccbd8;
+  border-radius: 8px; padding: .54rem .76rem;
+}
+button:disabled { cursor: default; opacity: .55; }
+button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid #0c8772; outline-offset: 2px; }
+a { color: var(--accent); text-underline-offset: .2em; }
+[hidden] { display: none !important; }
+.shell { width: min(1360px, calc(100% - 64px)); margin: auto; }
+header { background: #101f31; color: #fff; padding: 14px 0; border-top: 3px solid #54d8af; }
+.hero { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+h1 { font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.15; letter-spacing: -.045em; margin: 0; }
+header p { color: #c2d2e2; font-size: .88rem; margin: 0; }
+header .source-version { color: #a6f1d8; font: .78rem var(--mono); margin-inline-start: auto; padding: .35rem .55rem; border: 1px solid #4c696f; border-radius: 6px; }
+main { padding: 26px 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; align-items: start; }
+.panel { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); overflow: clip; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; padding: 18px; }
+.toolbar label { display: grid; gap: 4px; }
+.toolbar label.toggle { display: inline-flex; align-items: center; min-height: 41px; gap: .45rem; }
+.toolbar label span { color: var(--muted); font-size: .78rem; font-weight: 650; }
+.categories { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 0; padding: 12px 18px 0; border: 0; min-width: 0; }
+.categories legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.categories label { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; cursor: pointer; }
+.categories button { margin-inline-start: auto; padding: .32rem .65rem; }
+.grow { flex: 1 1 235px; max-width: 500px; }
+.grow input { width: 100%; }
+input[type="checkbox"] { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
+.status { margin: 0; padding: 9px 18px; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); }
+.scroll { overflow: auto; max-height: min(68vh, 790px); border-top: 1px solid var(--line); }
+table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+th, td { padding: .66rem .9rem; border-bottom: 1px solid var(--line); }
+thead th { position: sticky; top: 0; z-index: 2; background: #e9eff4; font-size: .82rem; color: #394c61; white-space: nowrap; }
+thead button { border: 0; padding: 0; background: transparent; font-weight: 700; color: inherit; }
+tbody th { font-weight: 600; }
+.catalog td, .catalog th { white-space: nowrap; }
+.catalog .check { width: 1px; padding-right: .1rem; }
+.catalog tbody tr:hover > * { background: #f3f8fa; }
+.catalog tbody tr.chosen > * { background: var(--tint); }
+.device, .value { font: .85rem/1.45 var(--mono); }
+.device { font-weight: 700; }
+button.device { background: transparent; border: 0; color: var(--accent); padding: 0; text-align: left; }
+button.device:hover { text-decoration: underline; }
+.family { color: var(--muted); font-size: .83rem; }
+.measure { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.measure meter { width: 48px; height: 10px; }
+meter { appearance: none; border: 0; background: #e5edf2; border-radius: 3px; }
+meter::-webkit-meter-bar { border: 0; background: #e5edf2; }
+meter::-webkit-meter-optimum-value { background: #0c9278; }
+meter::-moz-meter-bar { background: #0c9278; }
+.empty-value { color: var(--muted); }
+.catalog .empty { padding: 30px 18px; }
+#compare-table { min-width: max-content; }
+#compare-table th:first-child { position: sticky; left: 0; width: 210px; max-width: 210px; z-index: 1; background: #f3f6fa; overflow-wrap: anywhere; }
+#compare-table thead th:first-child { z-index: 3; background: #e9eff4; }
+#compare-table td { min-width: 165px; max-width: 290px; overflow-wrap: anywhere; }
+#compare-table tr.section th { position: static; background: #e9eff4; font-size: .8rem; letter-spacing: .02em; }
+#compare-table tr.category th { position: static; background: #dce9ee; font-size: .87rem; }
+#compare-table .different td { background: #eaf7f3; }
+#compare-table .raw-key { font: .78rem/1.4 var(--mono); }
+#compare-table meter { display: block; width: min(100%, 140px); height: 8px; margin-top: 5px; }
+footer { color: var(--muted); font-size: .83rem; padding: 6px 0 24px; }
+footer p { margin: .45rem 0; }
+@media (min-width: 1050px) {
+  main.comparing { grid-template-columns: minmax(0, 36fr) minmax(0, 64fr); }
+  .comparing #catalog .grow { flex-basis: 180px; }
+}
+@media (max-width: 1049px) {
+  .comparing #catalog .scroll { max-height: min(25vh, 230px); }
+}
+@media (max-width: 640px) {
+  .shell { width: calc(100% - 24px); }
+  header { padding: 10px 0; }
+  .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; }
+  header .source-version { justify-self: end; text-align: right; line-height: 1.3; }
+  header p { order: 1; grid-column: 1 / -1; }
+  main { padding-top: 15px; }
+  .toolbar { padding: 12px; }
+  .categories { padding-inline: 12px; }
+  .grow { max-width: none; }
+  #compare-table th:first-child { width: 128px; max-width: 128px; }
+  th, td { padding: .6rem .65rem; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="shell hero">
+    <h1>Ascend Info</h1>
+    <p>Compare CANN device configurations.</p>
+    <span class="source-version" id="release"></span>
+  </div>
+</header>
+<main class="shell" id="workspace">
+  <noscript>Enable JavaScript to browse the embedded device data.</noscript>
+  <section class="panel" id="catalog" aria-label="Device catalog">
+    <div class="toolbar">
+      <label class="grow"><span>Search devices</span><input type="search" id="device-search" placeholder="Device, family or NPU architecture"></label>
+      <label><span>Family</span><select id="family"><option value="">All families</option></select></label>
+    </div>
+    <p class="status" id="catalog-status" role="status"></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Scrollable device table">
+      <table class="catalog">
+        <thead><tr id="catalog-heading"><th class="check" scope="col"><span aria-label="Select devices">✓</span></th></tr></thead>
+        <tbody id="catalog-body"></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel" id="comparison" aria-label="Device comparison" hidden>
+    <fieldset id="categories" class="categories">
+      <legend>Property categories</legend>
+      <label><input type="checkbox" value="platform" checked>Platform</label>
+      <label><input type="checkbox" value="compute" checked>Compute</label>
+      <label><input type="checkbox" value="memory" checked>Memory</label>
+      <label><input type="checkbox" value="instructions" checked>Instructions</label>
+      <label><input type="checkbox" value="others" checked>Others</label>
+      <button id="clear-selection">Clear selection</button>
+    </fieldset>
+    <div class="toolbar">
+      <label class="grow"><span>Find properties</span><input type="search" id="property-search" placeholder="Property, INI key or value"></label>
+      <label class="toggle"><input type="checkbox" id="differences"> Differences only</label>
+    </div>
+    <p class="status" id="compare-status" role="status" hidden></p>
+    <div class="scroll" id="compare-scroll" tabindex="0" role="region" aria-label="Scrollable comparison table">
+      <table id="compare-table"></table>
+    </div>
+  </section>
+</main>
+<footer class="shell">
+  <p>data source: <a id="source">CANN package index</a> · <a id="download" download="__DATASET_FILENAME__">Download merged JSON</a> · Extracted <time id="extracted"></time></p>
+  <p>Values come from CANN platform configs. A dash indicates a missing field.</p>
+</footer>
+<script id="dataset" type="application/json">__EMBEDDED_DATASET__</script>
+<script>
+"use strict";
+
+const byId = id => document.getElementById(id);
+const datasetText = byId("dataset").textContent;
+const dataset = JSON.parse(datasetText);
+const {devices, source} = dataset;
+const families = [...new Set(devices.map(device => device.sections.version.Short_SoC_version))].filter(Boolean).sort();
+const collator = new Intl.Collator("en", {numeric: true, sensitivity: "base"});
+const numberFormat = new Intl.NumberFormat("en", {maximumFractionDigits: 2});
+const selected = new Map();
+const comparison = byId("comparison");
+const table = byId("compare-table");
+const catalogBody = byId("catalog-body");
+const categoryControls = [...byId("categories").querySelectorAll("input")];
+let compareDevices = [];
+let sort = {key: "id", direction: 1};
+
+function add(parent, tag, content, className) {
+  const element = document.createElement(tag);
+  if (content !== undefined) element.textContent = content;
+  if (className) element.className = className;
+  parent.append(element);
+  return element;
+}
+
+const hasValue = value => value !== undefined && value !== "";
+function raw(device, entry) {
+  if (entry.valuesByDevice) return entry.valuesByDevice.get(device.id);
+  const values = device.sections[entry.section];
+  if (!Array.isArray(entry.key)) return values?.[entry.key];
+  const dimensions = entry.key.map(key => values?.[key]);
+  return dimensions.every(hasValue) ? dimensions.join(",") : undefined;
+}
+const number = value => hasValue(value) && Number.isFinite(Number(value)) ? Number(value) : null;
+const field = (section, key, label, unit, divisor = 1) => ({section, key, label, unit, divisor});
+const tile = (section, key, label) => ({...field(section, key, label), tile: true});
+const summaries = {
+  platform: [
+    field("version", "Short_SoC_version", "Family"),
+    field("version", "AIC_version", "AIC version"),
+    field("version", "NpuArch", "NPU architecture"),
+    field("SoCInfo", "cube_vector_combine", "Cube / vector layout"),
+    field("DieInfo", "io_die_num", "I/O dies", ""),
+    field("version", "CCEC_AIC_version", "CCEC AI Core target"),
+    field("version", "CCEC_AIV_version", "CCEC Vector Core target"),
+    field("version", "CCEC_CUBE_version", "CCEC Cube target"),
+    field("version", "CCEC_VECTOR_version", "CCEC Vector target"),
+  ],
+  compute: [
+    field("SoCInfo", "ai_core_cnt", "AI cores", ""),
+    field("SoCInfo", "cube_core_cnt", "Cube cores", ""),
+    field("SoCInfo", "vector_core_cnt", "Vector cores", ""),
+    field("SoCInfo", "ai_cpu_cnt", "AI CPU cores", ""),
+    field("AICoreSpec", "cube_freq", "Cube clock", "MHz"),
+    tile("AICoreSpec", ["cube_m_size", "cube_k_size", "cube_n_size"], "Cube dimensions (M × K × N)"),
+    field("SoCInfo", "support_bf16", "BF16 support"),
+  ],
+  vector: [
+    field("VectorCoreSpec", "vector_reg_width", "Vector register length (VL)", "B"),
+    field("VectorCoreSpec", "predicate_reg_width", "Predicate register width", ""),
+    field("VectorCoreSpec", "wide_reg_width", "Wide register width", ""),
+    field("AICoreSpec", "vec_calc_size", "AI Core vector calculation size", ""),
+    field("VectorCoreSpec", "vec_calc_size", "Vector Core vector calculation size", ""),
+  ],
+  memory: [
+    field("SoCInfo", "memory_size", "Device memory", "GiB", 2 ** 30),
+    field("SoCInfo", "memory_bandwidth", "Memory bandwidth", ""),
+    field("SoCInfo", "l2_size", "L2 size", "MiB", 2 ** 20),
+    field("AICoreSpec", "l1_size", "L1 size", "KiB", 2 ** 10),
+    field("AICoreSpec", "l0_a_size", "L0A size", "KiB", 2 ** 10),
+    field("AICoreSpec", "l0_b_size", "L0B size", "KiB", 2 ** 10),
+    field("AICoreSpec", "l0_c_size", "L0C size", "KiB", 2 ** 10),
+    field("AICoreSpec", "ub_size", "Unified buffer", "KiB", 2 ** 10),
+    field("AICoreSpec", "l0a_layout_zN", "L0A zN layout flag"),
+  ],
+};
+const summaryFields = Object.values(summaries).flat();
+const fields = new Map(summaryFields.map(entry => [entry.key, entry]));
+const categorizedKeys = new Set(summaryFields.filter(entry => typeof entry.key === "string")
+  .map(entry => `${entry.section}.${entry.key}`));
+const columns = [
+  {key: "id", label: "Device"},
+  ...["Short_SoC_version", "cube_core_cnt", "vector_core_cnt", "cube_freq", "memory_size", "memory_bandwidth", "l2_size"].map(key => fields.get(key)),
+];
+const maxima = new Map(summaryFields.map(entry => [
+  entry, Math.max(0, ...devices.map(device => number(raw(device, entry)) ?? 0)),
+]));
+
+function display(value, entry) {
+  if (!hasValue(value)) return "—";
+  if (entry.tile) return value.split(",").map(dimension => dimension.trim()).join(" × ");
+  const numeric = number(value);
+  if (entry.unit === undefined || numeric === null) return value;
+  const formatted = numberFormat.format(numeric / entry.divisor);
+  return entry.unit ? `${formatted} ${entry.unit}` : formatted;
+}
+
+function addMeter(parent, value, entry) {
+  const numeric = number(value);
+  const max = maxima.get(entry);
+  if (max > 0 && numeric !== null && numeric >= 0) {
+    const meter = add(parent, "meter");
+    meter.max = max;
+    meter.value = numeric;
+    meter.setAttribute("aria-hidden", "true");
+  }
+}
+
+function showCatalog() {
+  const query = byId("device-search").value.trim().toLowerCase();
+  const family = byId("family").value;
+  const matches = devices.filter(device => {
+    const version = device.sections.version;
+    return (!family || version.Short_SoC_version === family) &&
+      [device.id, version.Short_SoC_version, version.NpuArch, version.AIC_version]
+        .some(value => value?.toLowerCase().includes(query));
+  });
+  const orderBy = columns.find(column => column.key === sort.key);
+  const valueOf = device => sort.key === "id" ? device.id : raw(device, orderBy);
+  matches.sort((a, b) => {
+    const left = valueOf(a);
+    const right = valueOf(b);
+    if (!hasValue(left) || !hasValue(right)) return Number(hasValue(right)) - Number(hasValue(left));
+    const order = orderBy.unit !== undefined && number(left) !== null && number(right) !== null
+      ? number(left) - number(right) : collator.compare(left, right);
+    return sort.direction * order || collator.compare(a.id, b.id);
+  });
+  for (const heading of byId("catalog-heading").querySelectorAll("[data-key]")) {
+    if (heading.dataset.key === sort.key) {
+      heading.setAttribute("aria-sort", sort.direction === 1 ? "ascending" : "descending");
+    } else {
+      heading.removeAttribute("aria-sort");
+    }
+    heading.firstChild.textContent = heading.dataset.label +
+      (heading.dataset.key === sort.key ? (sort.direction === 1 ? " ↑" : " ↓") : "");
+  }
+  catalogBody.replaceChildren();
+  for (const device of matches) {
+    const row = add(catalogBody, "tr");
+    const check = add(add(row, "td", undefined, "check"), "input");
+    check.type = "checkbox";
+    check.checked = selected.has(device.id);
+    check.setAttribute("aria-label", `Select ${device.id}`);
+    row.classList.toggle("chosen", check.checked);
+    const name = add(row, "th");
+    name.scope = "row";
+    const button = add(name, "button", device.id, "device");
+    button.setAttribute("aria-pressed", String(check.checked));
+    button.addEventListener("click", () => check.click());
+    check.addEventListener("change", () => {
+      if (check.checked) selected.set(device.id, device);
+      else selected.delete(device.id);
+      row.classList.toggle("chosen", check.checked);
+      button.setAttribute("aria-pressed", String(check.checked));
+      updateCatalogStatus(matches.length);
+      updateComparison();
+    });
+    for (const entry of columns.slice(1)) {
+      const value = raw(device, entry);
+      const cell = add(row, "td");
+      const group = entry.key === "memory_size" ? add(cell, "div", undefined, "measure") : cell;
+      add(group, "span", display(value, entry),
+        hasValue(value) ? (entry.unit === undefined ? "family" : "value") : "empty-value");
+      if (entry.key === "memory_size") addMeter(group, value, entry);
+      if (hasValue(value)) cell.title = `${entry.section}.${entry.key} = ${value}`;
+    }
+  }
+  if (!matches.length) {
+    add(add(catalogBody, "tr"), "td", "No matching devices.", "empty").colSpan = columns.length + 1;
+  }
+  updateCatalogStatus(matches.length);
+}
+
+function updateCatalogStatus(count) {
+  const selection = selected.size ? `${selected.size} selected` : "Select devices to compare";
+  byId("catalog-status").textContent = `${count} of ${devices.length} devices · ${selection}`;
+}
+
+function otherGroups() {
+  const sections = new Map();
+  for (const device of compareDevices) {
+    for (const [section, values] of Object.entries(device.sections)) {
+      if (!sections.has(section)) sections.set(section, new Set());
+      for (const key of Object.keys(values)) {
+        if (!categorizedKeys.has(`${section}.${key}`)) sections.get(section).add(key);
+      }
+    }
+  }
+  return [...sections].map(([section, keys]) => [
+    section, [...keys].map(key => ({...field(section, key, key), rawLabel: true})),
+  ]);
+}
+
+function cubeTileGroup() {
+  const dtypeKeys = new Set(compareDevices.flatMap(device => Object.keys(device.sections.DtypeMKN ?? {})));
+  const dtypeTiles = [...dtypeKeys].sort((a, b) => {
+    if (a === "Default") return -1;
+    if (b === "Default") return 1;
+    return collator.compare(a, b);
+  }).map(key => tile("DtypeMKN", key, key === "Default" ? "Default tile" : key));
+  return ["Cube tiles by data type (M × K × N)", dtypeTiles];
+}
+
+function instructionGroups() {
+  const coreMaps = [
+    ["AICoreintrinsicDtypeMap", "AI Core"],
+    ["CUBECoreintrinsicDtypeMap", "Cube Core"],
+    ["VectorCoreintrinsicDtypeMap", "Vector Core"],
+  ];
+  const counts = [];
+  const maps = coreMaps.map(([section, core]) => {
+    const signatures = new Map();
+    const valuesByDevice = new Map();
+    for (const device of compareDevices) {
+      const names = new Set();
+      for (const record of Object.values(device.sections[section] ?? {})) {
+        const separator = record.indexOf("|");
+        if (separator < 1) continue;
+        const name = record.slice(0, separator);
+        names.add(name);
+        if (!signatures.has(name)) signatures.set(name, new Map());
+        const devicesByName = signatures.get(name);
+        if (!devicesByName.has(device.id)) devicesByName.set(device.id, new Set());
+        const types = devicesByName.get(device.id);
+        for (const type of record.slice(separator + 1).split(",")) {
+          if (type.trim()) types.add(type.trim());
+        }
+      }
+      if (names.size) valuesByDevice.set(device.id, String(names.size));
+    }
+    counts.push({...field(section, "intrinsic_count", `${core} intrinsic names`, ""), valuesByDevice});
+    const entries = [...signatures].sort(([a], [b]) => collator.compare(a, b)).map(([name, byDevice]) => ({
+      ...field(section, name, name),
+      valuesByDevice: new Map([...byDevice].map(([id, types]) => [id, [...types].sort().join(", ")])),
+    }));
+    return [`${core} intrinsics`, entries];
+  });
+  return [[null, counts], ...maps];
+}
+
+const comparisonGroups = {
+  platform: () => [[null, summaries.platform]],
+  compute: () => [[null, summaries.compute], ["Vector widths", summaries.vector], cubeTileGroup()],
+  memory: () => [[null, summaries.memory]],
+  instructions: instructionGroups,
+  others: otherGroups,
+};
+
+function showComparison() {
+  const active = categoryControls.filter(control => control.checked);
+  const groups = active.flatMap(control => {
+    const category = control.labels[0].textContent.trim();
+    return comparisonGroups[control.value]().map(([section, entries]) => ({category, section, entries}));
+  });
+  const query = byId("property-search").value.trim().toLowerCase();
+  const differences = byId("differences").checked && compareDevices.length > 1;
+  const formatValue = (value, entry) => value === "" ? "(empty)" : display(value, entry);
+  table.replaceChildren();
+  const heading = add(table.createTHead(), "tr");
+  add(heading, "th", "Property").scope = "col";
+  for (const device of compareDevices) {
+    add(heading, "th", device.id, "device").scope = "col";
+  }
+  let previousCategory;
+  for (const {category, section, entries} of groups) {
+    const rows = entries.map(entry => {
+      const values = compareDevices.map(device => raw(device, entry));
+      const differs = new Set(values).size > 1;
+      const search = [category, section, entry.section, entry.key, entry.label, ...values,
+        ...values.map(value => formatValue(value, entry))].join(" ").toLowerCase();
+      return {entry, values, differs, search};
+    }).filter(row => row.search.includes(query) && (!differences || row.differs));
+    if (!rows.length) continue;
+    const body = table.createTBody();
+    if (category !== previousCategory) {
+      add(add(body, "tr", undefined, "category"), "th", category).colSpan = compareDevices.length + 1;
+      previousCategory = category;
+    }
+    if (section) {
+      const group = add(add(body, "tr", undefined, "section"), "th", section);
+      group.scope = "rowgroup";
+      group.colSpan = compareDevices.length + 1;
+    }
+    for (const {entry, values, differs} of rows) {
+      const row = add(body, "tr", undefined, differs ? "different" : "");
+      const label = add(row, "th", entry.label, entry.rawLabel || (entry.valuesByDevice && entry.unit === undefined) ? "raw-key" : "");
+      label.scope = "row";
+      const sourceKey = entry.valuesByDevice ? `[${entry.section}]` : `${entry.section}.${entry.key}`;
+      label.title = sourceKey;
+      for (const value of values) {
+        const cell = add(row, "td", formatValue(value, entry), hasValue(value) ? "value" : "empty-value");
+        if (value !== undefined) cell.title = `${sourceKey} = ${value}`;
+        if (entry.unit !== undefined && compareDevices.length > 1) addMeter(cell, value, entry);
+      }
+    }
+  }
+  const status = byId("compare-status");
+  status.hidden = previousCategory !== undefined;
+  status.textContent = status.hidden ? "" : active.length ? "No matching properties." : "Select a property category.";
+}
+
+function updateComparison() {
+  compareDevices = [...selected.values()];
+  const count = compareDevices.length;
+  comparison.hidden = count === 0;
+  byId("workspace").classList.toggle("comparing", count > 0);
+  if (!count) {
+    byId("property-search").value = "";
+    byId("differences").checked = false;
+    return;
+  }
+  byId("differences").disabled = count < 2;
+  showComparison();
+}
+
+for (const family of families) byId("family").add(new Option(family, family));
+for (const column of columns) {
+  const heading = add(byId("catalog-heading"), "th");
+  heading.scope = "col";
+  heading.dataset.key = column.key;
+  heading.dataset.label = column.label;
+  const button = add(heading, "button", column.label);
+  button.addEventListener("click", () => {
+    sort = {key: column.key, direction: column.key === sort.key ? -sort.direction : 1};
+    showCatalog();
+  });
+}
+byId("device-search").addEventListener("input", showCatalog);
+byId("family").addEventListener("change", showCatalog);
+byId("clear-selection").addEventListener("click", () => {
+  selected.clear();
+  showCatalog();
+  updateComparison();
+  byId("device-search").focus();
+});
+byId("categories").addEventListener("change", showComparison);
+byId("differences").addEventListener("change", showComparison);
+byId("property-search").addEventListener("input", showComparison);
+byId("release").textContent = `CANN ${source.cann_version} · ${source.package_target}`;
+byId("source").href = source.index_url;
+byId("extracted").dateTime = source.extracted_at_utc;
+byId("extracted").textContent = `${source.extracted_at_utc.slice(0, 19).replace("T", " ")} UTC`;
+byId("download").href = URL.createObjectURL(new Blob([datasetText], {type: "application/json"}));
+showCatalog();
+</script>
+</body>
+</html>
