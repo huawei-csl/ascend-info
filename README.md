@@ -6,6 +6,8 @@ On GitHub, open [index.html](index.html) and click **Download raw file**. Open t
 
 Search or filter the catalog and click a column to sort. Select a device by name or checkbox to see its properties immediately. Select more devices to compare them side by side.
 
+Copy the address from your browser to share the current selection, searches, sort order, and property filters.
+
 Check any combination of **Platform**, **Compute**, **Memory**, **Instructions**, and **Others**. All five start checked. Others shows every source field without a dedicated summary row under its original INI section, including keys and sections introduced in future CANN releases.
 
 ## Refresh the data
