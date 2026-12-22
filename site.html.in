@@ -35,6 +35,9 @@ header { background: #101f31; color: #fff; padding: 9px 0; border-top: 3px solid
 h1 { font-size: clamp(1.35rem, 2.8vw, 1.7rem); line-height: 1.15; letter-spacing: -.045em; margin: 0; }
 header p { color: #c2d2e2; font-size: .88rem; margin: 0; }
 header .source-version { color: #a6f1d8; font: .78rem var(--mono); margin-inline-start: auto; padding: .35rem .55rem; border: 1px solid #4c696f; border-radius: 6px; }
+.github-star { display: inline-flex; align-items: center; gap: .35rem; padding: .28rem .52rem; color: #fff; background: #263c51; border: 1px solid #5c758b; border-radius: 6px; font-size: .8rem; text-decoration: none; white-space: nowrap; }
+.github-star:hover { background: #304a62; }
+#star-count { min-width: 1.4em; padding: 0 .25rem; border-radius: 4px; background: #101f31; text-align: center; font-variant-numeric: tabular-nums; }
 main { padding: 13px 0 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; align-items: start; }
 .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); overflow: clip; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; padding: 9px 11px; }
@@ -96,8 +99,9 @@ footer p { margin: .45rem 0; }
   .shell { width: calc(100% - 16px); }
   header { padding: 7px 0; }
   .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; }
-  header .source-version { justify-self: end; text-align: right; line-height: 1.3; }
-  header p { order: 1; grid-column: 1 / -1; }
+  header p { display: none; }
+  header .source-version { grid-column: 1 / -1; grid-row: 2; margin-inline-start: 0; justify-self: start; line-height: 1.3; }
+  .github-star { grid-column: 2; grid-row: 1; justify-self: end; }
   main { padding-top: 8px; }
   .toolbar { padding: 7px 8px; }
   .categories { padding-inline: 8px; }
@@ -113,6 +117,9 @@ footer p { margin: .45rem 0; }
     <h1>Ascend Info</h1>
     <p>Compare CANN device configurations.</p>
     <span class="source-version" id="release"></span>
+    <a class="github-star" href="https://github.com/huawei-csl/ascend-info" target="_blank" rel="noopener noreferrer">
+      <span aria-hidden="true">☆</span> Star on GitHub <span id="star-count" hidden></span>
+    </a>
   </div>
 </header>
 <main class="shell" id="workspace">
@@ -532,6 +539,21 @@ function filterComparison() {
   updateAddress();
 }
 
+async function loadStarCount() {
+  try {
+    const response = await fetch("https://api.github.com/repos/huawei-csl/ascend-info");
+    if (!response.ok) return;
+    const {stargazers_count: count} = await response.json();
+    if (!Number.isInteger(count) || count < 0) return;
+    const badge = byId("star-count");
+    badge.textContent = numberFormat.format(count);
+    badge.title = `${badge.textContent} GitHub stars`;
+    badge.hidden = false;
+  } catch {
+    // The link stays available when GitHub cannot be reached.
+  }
+}
+
 for (const family of families) byId("family").add(new Option(family, family));
 for (const column of columns) {
   const heading = add(byId("catalog-heading"), "th");
@@ -563,6 +585,7 @@ byId("extracted").dateTime = source.extracted_at_utc;
 byId("extracted").textContent = `${source.extracted_at_utc.slice(0, 19).replace("T", " ")} UTC`;
 byId("download").href = URL.createObjectURL(new Blob([datasetText], {type: "application/json"}));
 restoreView();
+loadStarCount();
 </script>
 </body>
 </html>
